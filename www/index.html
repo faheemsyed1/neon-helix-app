@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Neon Helix Drop</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: #070913;
+      color: #fff;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: calc(100vh - 54px);
+      touch-action: manipulation;
+    }
+    #hud {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .pill {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 14px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 0 15px rgba(56, 189, 248, 0.15);
+    }
+    #scoreBox {
+      position: fixed;
+      top: 58px;
+      width: 100%;
+      text-align: center;
+      pointer-events: none;
+      z-index: 5;
+    }
+    #scoreText {
+      font-size: 52px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      text-shadow: 0 0 20px rgba(0, 242, 254, 0.6);
+    }
+    #comboText {
+      font-size: 16px;
+      font-weight: 800;
+      color: #facc15;
+      height: 22px;
+      text-shadow: 0 0 10px rgba(250, 204, 21, 0.8);
+    }
+    .overlay {
+      position: fixed;
+      inset: 0;
+      bottom: 54px;
+      background: rgba(7, 9, 19, 0.86);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      z-index: 10;
+    }
+    .hidden { display: none !important; }
+    h1 {
+      font-size: 36px;
+      font-weight: 900;
+      background: linear-gradient(90deg, #00f2fe, #4facfe, #f093fb);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    p.sub {
+      color: #94a3b8;
+      font-size: 15px;
+      max-width: 300px;
+      line-height: 1.45;
+      margin-bottom: 24px;
+    }
+    .btn {
+      width: 240px;
+      padding: 15px 20px;
+      margin: 7px 0;
+      border: none;
+      border-radius: 14px;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn-primary {
+      background: linear-gradient(135deg, #00f2fe, #4facfe);
+      color: #050814;
+      box-shadow: 0 0 25px rgba(0, 242, 254, 0.45);
+    }
+    .btn-reward {
+      background: linear-gradient(135deg, #facc15, #f97316);
+      color: #090d16;
+      box-shadow: 0 0 25px rgba(250, 204, 21, 0.45);
+    }
+    .stats-card {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 16px;
+      padding: 16px 24px;
+      margin-bottom: 20px;
+      width: 240px;
+    }
+    .stats-row {
+      display: flex;
+      justify-content: space-between;
+      margin: 6px 0;
+      font-size: 15px;
+      color: #cbd5e1;
+    }
+    .stats-row strong { color: #38bdf8; }
+    #adBannerSpace {
+      height: 54px;
+      width: 100%;
+      background: #04060d;
+      border-top: 1px solid rgba(56, 189, 248, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      color: #475569;
+      letter-spacing: 1px;
+      z-index: 20;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="hud">
+    <div class="pill">BEST: <span id="bestHud">0</span></div>
+    <div class="pill">LVL <span id="levelHud">1</span></div>
+    <div class="pill">⚡ <span id="coinHud">0</span></div>
+  </div>
+
+  <div id="scoreBox">
+    <div id="scoreText">0</div>
+    <div id="comboText"></div>
+  </div>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <div id="startScreen" class="overlay">
+    <h1>NEON HELIX</h1>
+    <p class="sub">Hold screen to smash through cyan rings. Avoid red laser blocks! Break 3+ rings in a row for FIREBALL SMASH.</p>
+    <button class="btn btn-primary" onclick="startGame()">PLAY NOW</button>
+  </div>
+
+  <div id="gameOverScreen" class="overlay hidden">
+    <h1>SHATTERED!</h1>
+    <div class="stats-card">
+      <div class="stats-row"><span>Score</span><strong id="finalScore">0</strong></div>
+      <div class="stats-row"><span>Best</span><strong id="finalBest">0</strong></div>
+      <div class="stats-row"><span>Energy</span><strong id="finalCoins">0</strong></div>
+    </div>
+    <button id="reviveBtn" class="btn btn-reward" onclick="triggerRewardedRevive()">▶ REVIVE (FREE / AD)</button>
+    <button class="btn btn-primary" onclick="startGame()">PLAY AGAIN</button>
+  </div>
+
+  <div id="adBannerSpace">ADMOB BANNER SPACE (320x50)</div>
+
+<script>
+  const AdBridge = {
+    deathCount: 0,
+    async showBanner() {
+      try {
+        if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob) {
+          await window.Capacitor.Plugins.AdMob.showBanner({
+            adId: 'ca-app-pub-3940256099942544/6300978111',
+            adSize: 'ADAPTIVE_BANNER',
+            position: 'BOTTOM_CENTER',
+            margin: 0
+          });
+        }
+      } catch (e) { console.log('Banner skip:', e); }
+    },
+    async onGameOver() {
+      this.deathCount++;
+      if (this.deathCount % 3 === 0) {
+        try {
+          if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob) {
+            await window.Capacitor.Plugins.AdMob.prepareInterstitial({
+              adId: 'ca-app-pub-3940256099942544/1033173712'
+            });
+            await window.Capacitor.Plugins.AdMob.showInterstitial();
+          }
+        } catch (e) { console.log('Interstitial skip:', e); }
+      }
+    },
+    async showRewarded(onRewardEarned) {
+      try {
+        if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob) {
+          await window.Capacitor.Plugins.AdMob.prepareRewardVideoAd({
+            adId: 'ca-app-pub-3940256099942544/5224354917'
+          });
+          const reward = await window.Capacitor.Plugins.AdMob.showRewardVideoAd();
+          if (reward) onRewardEarned();
+        } else {
+          onRewardEarned();
+        }
+      } catch (e) {
+        onRewardEarned();
+      }
+    }
+  };
+
+  const AudioFX = {
+    ctx: null,
+    init() {
+      if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+    },
+    play(freq, type, duration, vol = 0.15) {
+      if (!this.ctx) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.5, this.ctx.currentTime + duration);
+      gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start();
+      osc.stop(this.ctx.currentTime + duration);
+    },
+    bounce() { this.play(260, 'sine', 0.12, 0.14); },
+    smash(combo) { this.play(360 + Math.min(combo, 8) * 65, 'triangle', 0.16, 0.18); },
+    crash() { this.play(110, 'sawtooth', 0.35, 0.25); }
+  };
+
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  let W, H;
+
+  function resize() {
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight - 54;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  let score = 0;
+  let best = parseInt(localStorage.getItem('nh_best') || '0');
+  let coins = parseInt(localStorage.getItem('nh_coins') || '0');
+  let level = 1;
+  let state = 'START';
+  let isHolding = false;
+  let revivedThisRun = false;
+
+  let ball = { y: 0, vy: 0, radius: 13, combo: 0, trail: [] };
+  let rings = [];
+  let particles = [];
+  let cameraY = 0;
+  const RING_GAP = 88;
+
+  document.getElementById('bestHud').textContent = best;
+  document.getElementById('coinHud').textContent = coins;
+
+  function generateRing(index) {
+    const difficulty = Math.min(0.48, 0.22 + index * 0.004);
+    const dangerArc = Math.PI * 2 * difficulty;
+    const startAngle = Math.random() * Math.PI * 2;
+    const speed = (0.022 + Math.min(0.035, index * 0.0004)) * (Math.random() < 0.5 ? 1 : -1);
+    return {
+      y: index * RING_GAP + 260,
+      angle: startAngle,
+      dangerArc: dangerArc,
+      speed: speed,
+      broken: false,
+      hasCoin: index % 4 === 0
+    };
+  }
+
+  function resetWorld(keepProgress = false) {
+    if (!keepProgress) {
+      score = 0;
+      level = 1;
+      revivedThisRun = false;
+      rings = [];
+      for (let i = 0; i < 60; i++) rings.push(generateRing(i));
+      ball.y = 140;
+    } else {
+      rings.forEach(r => {
+        if (r.y >= ball.y - 20 && r.y <= ball.y + RING_GAP * 2.5) r.broken = true;
+      });
+    }
+    ball.vy = 0;
+    ball.combo = 0;
+    ball.trail = [];
+    particles = [];
+    cameraY = ball.y - 160;
+    updateHUD();
+  }
+
+  function startGame() {
+    AudioFX.init();
+    AdBridge.showBanner();
+    document.getElementById('startScreen').classList.add('hidden');
+    document.getElementById('gameOverScreen').classList.add('hidden');
+    resetWorld(false);
+    state = 'PLAYING';
+  }
+
+  function triggerRewardedRevive() {
+    AdBridge.showRewarded(() => {
+      revivedThisRun = true;
+      document.getElementById('gameOverScreen').classList.add('hidden');
+      resetWorld(true);
+      state = 'PLAYING';
+    });
+  }
+
+  function updateHUD() {
+    document.getElementById('scoreText').textContent = score;
+    document.getElementById('bestHud').textContent = best;
+    document.getElementById('coinHud').textContent = coins;
+    document.getElementById('levelHud').textContent = level;
+    const comboEl = document.getElementById('comboText');
+    if (ball.combo >= 3) {
+      comboEl.textContent = `🔥 FIREBALL x${ball.combo}`;
+    } else if (ball.combo > 1) {
+      comboEl.textContent = `COMBO x${ball.combo}`;
+    } else {
+      comboEl.textContent = '';
+    }
+  }
+
+  function spawnParticles(x, y, color, count = 16) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 2 + Math.random() * 6;
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        life: 1,
+        color
+      });
+    }
+  }
+
+  const onDown = (e) => { if (state === 'PLAYING') { isHolding = true; AudioFX.init(); } };
+  const onUp = () => { isHolding = false; };
+  canvas.addEventListener('pointerdown', onDown);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+
+  function normalizeAngle(a) {
+    a = a % (Math.PI * 2);
+    return a < 0 ? a + Math.PI * 2 : a;
+  }
+
+  function isAngleInDanger(ring) {
+    const hitAngle = normalizeAngle(Math.PI / 2 - ring.angle);
+    return hitAngle <= ring.dangerArc;
+  }
+
+  function gameOver() {
+    state = 'GAMEOVER';
+    isHolding = false;
+    AudioFX.crash();
+    spawnParticles(W / 2, ball.y - cameraY, '#ff2a5f', 28);
+    if (score > best) {
+      best = score;
+      localStorage.setItem('nh_best', best);
+    }
+    localStorage.setItem('nh_coins', coins);
+    document.getElementById('finalScore').textContent = score;
+    document.getElementById('finalBest').textContent = best;
+    document.getElementById('finalCoins').textContent = coins;
+    document.getElementById('reviveBtn').style.display = revivedThisRun ? 'none' : 'block';
+    document.getElementById('gameOverScreen').classList.remove('hidden');
+    AdBridge.onGameOver();
+  }
+
+  function update() {
+    rings.forEach(r => { if (!r.broken) r.angle += r.speed; });
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.life -= 0.035;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    if (state !== 'PLAYING') return;
+
+    if (isHolding) {
+      ball.vy = Math.min(ball.vy + 1.35, 16);
+    } else {
+      ball.vy += 0.52;
+    }
+    ball.y += ball.vy;
+
+    ball.trail.push({ y: ball.y, fireball: ball.combo >= 3 });
+    if (ball.trail.length > 10) ball.trail.shift();
+
+    const lastRing = rings[rings.length - 1];
+    if (lastRing.y - ball.y < 1400) {
+      rings.push(generateRing(rings.length));
+    }
+
+    for (let i = 0; i < rings.length; i++) {
+      const r = rings[i];
+      if (r.broken) continue;
+
+      if (ball.y + ball.radius >= r.y - 8 && ball.y - ball.radius <= r.y + 8 && ball.vy > 0) {
+        if (isHolding) {
+          const inDanger = isAngleInDanger(r);
+          if (inDanger && ball.combo < 3) {
+            gameOver();
+            return;
+          } else {
+            r.broken = true;
+            ball.combo++;
+            const pts = ball.combo >= 3 ? 2 : 1;
+            score += pts;
+            if (r.hasCoin) coins += 1;
+            level = Math.floor(score / 15) + 1;
+            AudioFX.smash(ball.combo);
+            spawnParticles(W / 2, r.y - cameraY, ball.combo >= 3 ? '#facc15' : '#00f2fe', 14);
+            updateHUD();
+          }
+        } else {
+          ball.y = r.y - 8 - ball.radius;
+          ball.vy = -10.2;
+          ball.combo = 0;
+          AudioFX.bounce();
+          updateHUD();
+        }
+        break;
+      }
+    }
+
+    const targetCam = ball.y - H * 0.34;
+    if (targetCam > cameraY) cameraY += (targetCam - cameraY) * 0.22;
+  }
+
+  function draw() {
+    ctx.fillStyle = '#070913';
+    ctx.fillRect(0, 0, W, H);
+
+    const cx = W / 2;
+    const rx = Math.min(W * 0.34, 135);
+    const ry = 26;
+
+    const grad = ctx.createLinearGradient(cx - 24, 0, cx + 24, 0);
+    grad.addColorStop(0, '#0f172a');
+    grad.addColorStop(0.5, '#1e293b');
+    grad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = grad;
+    ctx.fillRect(cx - 22, 0, 44, H);
+
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const r = rings[i];
+      if (r.broken) continue;
+      const sy = r.y - cameraY;
+      if (sy < -60 || sy > H + 60) continue;
+
+      ctx.beginPath();
+      ctx.ellipse(cx, sy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = '#00f2fe';
+      ctx.lineWidth = 14;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(cx, sy, rx, ry, 0, r.angle, r.angle + r.dangerArc);
+      ctx.strokeStyle = '#ff2a5f';
+      ctx.lineWidth = 15;
+      ctx.stroke();
+
+      if (r.hasCoin) {
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(cx + rx + 18, sy, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ball.trail.forEach((t, idx) => {
+      const sy = t.y - cameraY;
+      ctx.beginPath();
+      ctx.arc(cx, sy, ball.radius * (idx / ball.trail.length), 0, Math.PI * 2);
+      ctx.fillStyle = t.fireball ? 'rgba(250, 204, 21, 0.25)' : 'rgba(0, 242, 254, 0.2)';
+      ctx.fill();
+    });
+
+    if (state !== 'GAMEOVER') {
+      const by = ball.y - cameraY;
+      const isFire = ball.combo >= 3;
+      ctx.beginPath();
+      ctx.arc(cx, by, ball.radius, 0, Math.PI * 2);
+      ctx.fillStyle = isFire ? '#facc15' : '#ffffff';
+      ctx.shadowColor = isFire ? '#f97316' : '#00f2fe';
+      ctx.shadowBlur = 18;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    particles.forEach(p => {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    });
+
+    requestAnimationFrame(() => {
+      update();
+      draw();
+    });
+  }
+
+  draw();
+</script>
+</body>
+  </html>
+  
