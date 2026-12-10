@@ -31,17 +31,7 @@ jobs:
       - name: Add Android & Safe AdMob Manifest Patch
         run: |
           npx cap add android
-          python3 -c '
-          path = "android/app/src/main/AndroidManifest.xml"
-          with open(path, "r") as f:
-              txt = f.read()
-          meta = """        <meta-data
-              android:name="com.google.android.gms.ads.APPLICATION_ID"
-              android:value="ca-app-pub-3940256099942544~3347511713"/>\n    </application>"""
-          txt = txt.replace("</application>", meta)
-          with open(path, "w") as f:
-              f.write(txt)
-          '
+          python3 -c 'path = "android/app/src/main/AndroidManifest.xml"; txt = open(path).read(); meta = "<meta-data android:name=\"com.google.android.gms.ads.APPLICATION_ID\" android:value=\"ca-app-pub-3940256099942544~3347511713\"/>\n    </application>"; open(path, "w").write(txt.replace("</application>", meta))'
           npx cap sync android
 
       - name: Build Debug APK & Release AAB
